@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3ed">
+  <meta name="description" content="A daily regular expression crossword you can solve one letter at a time.">
+  <title>Crossmatch · Regular expression crosswords</title>
+  <link rel="stylesheet" href="style.css?v=7">
+  <script type="module" src="app.js?v=7"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="./"><span class="brand-icon" aria-hidden="true">.*</span> Crossmatch</a>
+      <button id="help" class="quiet" type="button">How to play <span aria-hidden="true">↗</span></button>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">Daily crossword</h1>
+        <p>Fill every hex so its three lines match.</p>
+      </div>
+      <div class="segments" role="group" aria-label="Game mode">
+        <button type="button" data-mode="daily" aria-pressed="true">Daily</button>
+        <button type="button" data-mode="practice" aria-pressed="false">Practice</button>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Puzzle settings">
+      <div class="segments" role="group" aria-label="Difficulty">
+        <button type="button" data-difficulty="normal" aria-pressed="true">Normal</button>
+        <button type="button" data-difficulty="difficult" aria-pressed="false">Difficult</button>
+      </div>
+      <div class="date-controls" id="date-controls">
+        <label for="date">Puzzle date</label>
+        <input type="date" id="date">
+        <button type="button" class="quiet" id="today">Today</button>
+      </div>
+      <div class="practice-controls" id="practice-controls" hidden>
+        <label for="size">Side length</label>
+        <select id="size">
+          <option value="3">3 cells</option>
+          <option value="4" selected>4 cells</option>
+          <option value="5">5 cells</option>
+          <option value="6">6 cells</option>
+        </select>
+        <button type="button" class="quiet" id="new">New puzzle <span aria-hidden="true">↻</span></button>
+      </div>
+    </section>
+    <p id="notice" class="notice" role="status" hidden></p>
+
+    <section class="board-panel" id="board-panel" aria-label="Crossword">
+      <div class="board-header">
+        <span id="board-size"></span>
+        <div class="board-view-controls">
+          <span id="progress"></span>
+          <button type="button" class="quiet" id="pencil-toggle" aria-expanded="false" aria-controls="pencil-tools">Pencil marks</button>
+          <button type="button" class="quiet" id="board-zoom" hidden>Zoom in</button>
+        </div>
+      </div>
+      <section id="pencil-tools" class="pencil-tools" aria-label="Pencil marks" hidden>
+        <div class="pencil-header">
+          <span id="pencil-context"></span>
+          <button type="button" class="quiet" id="clear-pencil">Clear line marks</button>
+        </div>
+        <div id="pencil-parts" class="pencil-parts" role="group" aria-label="Clue parts"></div>
+        <p id="pencil-instructions"></p>
+      </section>
+      <div class="board-stage" id="board-stage">
+        <div class="board-frame" id="board-frame">
+          <div id="board" class="board" role="group" aria-label="Crossword grid and clues"></div>
+        </div>
+      </div>
+      <div class="board-controls">
+        <div class="board-footer">
+          <div id="keyboard" class="keyboard" role="group" aria-label="Enter a letter"></div>
+          <div class="game-actions">
+            <button type="button" id="undo" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button>
+            <button type="button" class="primary" id="check">Check grid</button>
+            <button type="button" id="hint">Hint</button>
+            <button type="button" id="place" hidden></button>
+          </div>
+        </div>
+        <p id="feedback" class="feedback" role="status" hidden></p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <form method="dialog" class="dialog-header">
+      <h2 id="help-title">How to play</h2>
+      <button class="quiet" aria-label="Close help">Close</button>
+    </form>
+    <p>Each hex sits on three lines. Follow the clue text across →, down-right ↘, or up-right ↗. The whole line must match its clue.</p>
+    <p>Select a hex to highlight its three clues. Type a letter or use the on-screen keys. The selection stays on that hex. Use the arrow keys to move and Undo to revert a letter change.</p>
+    <p>A highlighted clue part has a fixed position at the selected hex. For a variable-length clue, choose its line and open <strong>Pencil marks</strong> to try a placement. Shaded hexes show where the surrounding parts would go under your marks.</p>
+    <dl class="syntax">
+      <dt><code>A</code></dt><dd>The letter A.</dd>
+      <dt><code>.</code></dt><dd>Any one letter from the keyboard.</dd>
+      <dt><code>[ABC]</code></dt><dd>One of A, B or C.</dd>
+      <dt><code>[^A]</code></dt><dd>Any letter except A.</dd>
+      <dt><code>A?</code> / <code>A*</code></dt><dd>Zero or one A / zero or more As.</dd>
+      <dt><code>[AB]{2}</code></dt><dd>Exactly two letters, each A or B.</dd>
+      <dt><code>(?:AB|BA)</code></dt><dd>Either AB or BA.</dd>
+      <dt><code>(.).\1</code></dt><dd>Three letters with the first and last equal.</dd>
+    </dl>
+    <p><strong>Hint</strong> shows a cell with a forced letter. <strong>Check grid</strong> checks your entries against all the clues.</p>
+  </dialog>
+
+</body>
+</html>
