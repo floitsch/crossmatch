@@ -28,10 +28,16 @@ jobs:
       - name: Deploy to Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_HIDE_BANNER: 'true'
           WRANGLER_SEND_METRICS: 'false'
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo '::error::Set the CLOUDFLARE_API_TOKEN repository secret in GitHub Actions.'
             exit 1
           fi
+          databases=$(npx --yes wrangler@4 d1 list --json)
+          if ! jq -e 'any(.[]; .name == "crossmatch-scores")' <<< "$databases" > /dev/null; then
+            npx --yes wrangler@4 d1 create crossmatch-scores --update-config=false
+          fi
+          npx --yes wrangler@4 d1 migrations apply crossmatch-scores --remote
           npm run deploy

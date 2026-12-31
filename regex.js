@@ -2,8 +2,8 @@
 
 // Compile the clue grammar to fixed-length alternatives. Each slot is a
 // letter set. A backreference reuses a slot, so both cells must agree.
-export function compileClue(source, alphabet, length) {
-  return buildClue(source, alphabet, length, false);
+export function compileClue(source, alphabet, length, budget) {
+  return buildClue(source, alphabet, length, false, budget);
 }
 
 export function describeClue(source, alphabet, length) {
@@ -17,7 +17,7 @@ export function fixedClueParts(placements, length) {
   });
 }
 
-function buildClue(source, alphabet, length, describe) {
+function buildClue(source, alphabet, length, describe, budget) {
   const full = (1 << alphabet.length) - 1;
   let index = 0;
   let groups = 0;
@@ -119,6 +119,7 @@ function buildClue(source, alphabet, length, describe) {
   }
 
   function* follow(sequence, offset, path) {
+    if (budget && --budget.remaining < 0) throw new RangeError('Clues are too complex');
     if (offset === sequence.length) {
       yield path;
       return;

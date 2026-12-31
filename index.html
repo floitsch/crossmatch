@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f5f3ed">
   <meta name="description" content="A daily regular expression crossword you can solve one letter at a time.">
   <title>Crossmatch · Regular expression crosswords</title>
-  <link rel="stylesheet" href="style.css?v=7">
-  <script type="module" src="app.js?v=7"></script>
+  <link rel="stylesheet" href="style.css?v=8">
+  <script type="module" src="app.js?v=8"></script>
 </head>
 <body>
   <header class="masthead">
@@ -50,12 +50,16 @@
       </div>
     </section>
     <p id="notice" class="notice" role="status" hidden></p>
+    <p id="shared-time" class="shared-time" hidden></p>
 
     <section class="board-panel" id="board-panel" aria-label="Crossword">
       <div class="board-header">
         <span id="board-size"></span>
         <div class="board-view-controls">
+          <span id="timer" title="Time since opening this puzzle" hidden></span>
           <span id="progress"></span>
+          <button type="button" class="quiet" id="show-scores">High scores</button>
+          <button type="button" class="quiet" id="show-share">Share</button>
           <button type="button" class="quiet" id="pencil-toggle" aria-expanded="false" aria-controls="pencil-tools">Pencil marks</button>
           <button type="button" class="quiet" id="board-zoom" hidden>Zoom in</button>
         </div>
@@ -87,6 +91,36 @@
       </div>
     </section>
   </main>
+
+  <dialog id="scores-dialog" aria-labelledby="scores-title">
+    <form method="dialog" class="dialog-header">
+      <h2 id="scores-title">High scores</h2>
+      <button class="quiet">Close</button>
+    </form>
+    <p id="score-puzzle" class="dialog-note"></p>
+    <ol id="score-list" class="score-list" hidden></ol>
+    <p id="score-status" role="status"></p>
+    <p id="score-prompt" class="dialog-note"></p>
+    <form id="score-form" hidden>
+      <span id="score-your-time"></span>
+      <label for="score-name">Nickname <span class="dialog-note">(optional)</span></label>
+      <input id="score-name" type="text" maxlength="24" autocomplete="nickname" placeholder="Guest">
+      <button id="score-submit" class="primary" type="submit">Post time</button>
+    </form>
+  </dialog>
+
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <form method="dialog" class="dialog-header">
+      <h2 id="share-title">Share puzzle</h2>
+      <button class="quiet">Close</button>
+    </form>
+    <label id="share-time-option" hidden><input id="share-time" type="checkbox"> Include my solve time</label>
+    <div class="share-link">
+      <input id="share-url" aria-label="Share link" type="url" readonly>
+      <button id="copy-share" class="primary" type="button">Copy link</button>
+    </div>
+    <p id="share-status" class="dialog-note" role="status"></p>
+  </dialog>
 
   <dialog id="help-dialog" aria-labelledby="help-title">
     <form method="dialog" class="dialog-header">

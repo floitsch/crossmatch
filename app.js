@@ -1,8 +1,10 @@
 // Copyright (C) 2026 Florian Loitsch.
 
 import { createGrid, createSolver, DIFFICULTIES, DIRECTIONS, SIZES } from './engine.js?v=5';
-import { dailyPuzzle, generatePuzzle, localDate } from './generator.js?v=5';
-import { describeClue, fixedClueParts } from './regex.js?v=4';
+import { dailyPuzzle, generatePuzzle, localDate } from './generator.js?v=8';
+import { describeClue, fixedClueParts } from './regex.js?v=8';
+import { formatTime, validElapsed } from './score-time.js';
+import { createScoreUI } from './score-ui.js';
 
 const byId = id => document.getElementById(id);
 const boardPanel = byId('board-panel');
@@ -23,6 +25,9 @@ const pencilParts = byId('pencil-parts');
 const clearPencil = byId('clear-pencil');
 const modes = [...document.querySelectorAll('[data-mode]')];
 const levels = [...document.querySelectorAll('[data-difficulty]')];
+const scoreUI = createScoreUI();
+const timer = byId('timer');
+const sharedTime = byId('shared-time');
 
 let mode = 'daily';
 let difficulty = 'normal';
@@ -34,6 +39,7 @@ let grid;
 let solver;
 let entries;
 let undoStack;
+let timing;
 let descriptions;
 let pencilMarks;
 let pencilLine;
@@ -58,7 +64,7 @@ function openPuzzle() {
     : generatePuzzle({ size: practiceSize, difficulty, seed: practiceSeed ??= freshSeed() });
 }
 
-function updateLink() {
+function puzzleURL() {
   const query = new URLSearchParams({ difficulty });
   if (mode === 'daily') {
     query.set('date', date);
@@ -66,7 +72,12 @@ function updateLink() {
     query.set('size', practiceSize);
     query.set('seed', practiceSeed);
   }
-  history.replaceState(null, '', '?' + query);
+  return new URL('?' + query, location.href);
+}
+
+function updateLink() {
+  history.replaceState(null, '', puzzleURL());
+  sharedTime.hidden = true;
 }
 
 function showNotice(message = '') {
@@ -89,6 +100,11 @@ function readLink() {
 
   try {
     openPuzzle();
+    const elapsed = Number(query.get('time'));
+    if ((query.has('date') || query.has('seed')) && validElapsed(elapsed)) {
+      sharedTime.textContent = 'Shared solve time · ' + formatTime(elapsed);
+      sharedTime.hidden = false;
+    }
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     showNotice(error.message + '. Opened today’s daily crossword.');
@@ -122,14 +138,30 @@ function loadProgress() {
         && Number.isInteger(mark.position) && mark.position >= 0 && mark.position < cells.length,
     ) : [];
   });
+  const savedTiming = saved?.timing;
+  if (Number.isSafeInteger(savedTiming?.startedAt) && savedTiming.startedAt > 0) {
+    timing = {
+      startedAt: savedTiming.startedAt,
+      elapsedMs: validElapsed(savedTiming.elapsedMs) ? savedTiming.elapsedMs : null,
+    };
+  } else {
+    timing = entries.some(Boolean) || undoStack.length ? null : { startedAt: Date.now(), elapsedMs: null };
+  }
 }
 
 function saveProgress() {
   try {
-    localStorage.setItem('crossmatch:' + puzzle.id, JSON.stringify({ entries, undoStack, pencilMarks }));
+    localStorage.setItem('crossmatch:' + puzzle.id, JSON.stringify({ entries, undoStack, pencilMarks, timing }));
   } catch {
     // Browser storage is optional.
   }
+}
+
+function updateTimer() {
+  timer.hidden = !timing;
+  if (!timing) return;
+  const elapsed = timing.elapsedMs ?? Math.max(0, Date.now() - timing.startedAt);
+  timer.textContent = formatTime(elapsed);
 }
 
 function syncDateLimit() {
@@ -419,8 +451,18 @@ function render() {
       + { open: '', match: ', matches', conflict: ', conflict' }[result]);
   });
   const filled = entries.filter(Boolean).length;
-  byId('progress').textContent = results.every(state => state === 'match')
-    ? 'Solved ✓' : filled + ' / ' + entries.length + ' filled';
+  const solved = results.every(state => state === 'match');
+  if (solved && timing && timing.elapsedMs === null) {
+    timing.elapsedMs = Math.max(1, Date.now() - timing.startedAt);
+    saveProgress();
+  }
+  updateTimer();
+  scoreUI.setResult({
+    solved,
+    elapsedMs: solved ? timing?.elapsedMs : null,
+    solution: solved ? entries.join('') : '',
+  });
+  byId('progress').textContent = solved ? 'Solved ✓' : filled + ' / ' + entries.length + ' filled';
   undoButton.disabled = undoStack.length === 0;
   pencilToggle.disabled = selected === null;
   for (const key of keyboard.children) key.disabled = selected === null;
@@ -444,6 +486,7 @@ function loadBoard() {
   );
   pencilLine = undefined;
   loadProgress();
+  saveProgress();
   selected = Math.max(0, entries.indexOf(''));
   activeAxis = 0;
   previewLine = undefined;
@@ -456,6 +499,13 @@ function loadBoard() {
   byId('board-size').textContent = 'Side ' + puzzle.size + ' · ' + grid.cells.length + ' hexes';
   dateField.value = date;
   sizeField.value = practiceSize;
+  const level = difficulty === 'normal' ? 'Normal' : 'Difficult';
+  scoreUI.setPuzzle({
+    id: puzzle.id,
+    clues: puzzle.clues,
+    url: puzzleURL(),
+    label: mode === 'daily' ? level + ' · ' + date : level + ' · Side ' + puzzle.size + ' practice',
+  });
   syncDateLimit();
   modes.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
   levels.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.difficulty === difficulty)));
@@ -597,6 +647,7 @@ document.addEventListener('keydown', event => {
 dateField.addEventListener('focus', syncDateLimit);
 window.addEventListener('focus', syncDateLimit);
 window.setInterval(syncDateLimit, 30_000);
+window.setInterval(updateTimer, 1_000);
 dateField.addEventListener('change', () => {
   syncDateLimit();
   try {

@@ -5,3 +5,5 @@
 !/engine.js
 !/generator.js
 !/regex.js
+!/score-time.js
+!/score-ui.js

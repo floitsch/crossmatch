@@ -2,7 +2,9 @@
 
 import { createGrid, createSolver, DIFFICULTIES } from './engine.js?v=5';
 
-const VERSION = 'v2';
+export const PUZZLE_VERSION = 'v2';
+export const DAILY_SIZE = 3;
+export const PUZZLE_ALPHABETS = { normal: 'ABCDEF', difficult: 'ABCDEFG' };
 const MAX_ATTEMPTS = 12;
 
 function randomFor(seed) {
@@ -125,10 +127,10 @@ function generate({ size, difficulty, seed }) {
   const { cells, lines } = createGrid(size);
   const position = cells.map(({ crossings }, cell) => crossings.map(line => lines[line].cells.indexOf(cell)));
   const difficult = difficulty === 'difficult';
-  const alphabet = difficult ? 'ABCDEFG' : 'ABCDEF';
-  const random = randomFor([VERSION, size, difficulty, seed].join(':'));
+  const alphabet = PUZZLE_ALPHABETS[difficulty];
+  const random = randomFor([PUZZLE_VERSION, size, difficulty, seed].join(':'));
   const base = {
-    version: VERSION, id: [VERSION, difficulty, size, seed].join(':'),
+    version: PUZZLE_VERSION, id: [PUZZLE_VERSION, difficulty, size, seed].join(':'),
     size, difficulty, seed, alphabet,
   };
   const earlyLimit = { 3: 0.24, 4: 0.36, 5: 0.50, 6: 0.56 }[size];
@@ -203,7 +205,7 @@ export function localDate(now = new Date()) {
   return year + '-' + month + '-' + day;
 }
 
-export function dailyPuzzle(difficulty = 'normal', date = localDate()) {
+export function validateDailyDate(date, today = localDate()) {
   if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date)) {
     throw new RangeError('Expected a local date in YYYY-MM-DD format');
   }
@@ -212,6 +214,10 @@ export function dailyPuzzle(difficulty = 'normal', date = localDate()) {
   if (date < '0001-01-01' || !Number.isFinite(+day) || day.toISOString().slice(0, 10) !== date) {
     throw new RangeError('Invalid calendar date');
   }
-  if (date > localDate()) throw new RangeError('This daily challenge has not opened yet');
-  return generate({ size: 3, difficulty, seed: 'daily-' + date });
+  if (date > today) throw new RangeError('This daily challenge has not opened yet');
+}
+
+export function dailyPuzzle(difficulty = 'normal', date = localDate(), today = localDate()) {
+  validateDailyDate(date, today);
+  return generate({ size: DAILY_SIZE, difficulty, seed: 'daily-' + date });
 }

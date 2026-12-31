@@ -6,12 +6,14 @@ A regular expression crossword on a hex grid. Each cell belongs to three lines, 
 
 ## Play locally
 
-Run `npm start` and open <http://127.0.0.1:8000>. The game needs Node.js for tests and Python 3 to serve static files. There are no packages to install.
+Run `npm run dev` and open <http://127.0.0.1:8000> to play with a local scores database. Use `npm start` to serve the game with Python 3 when you only need solo play and links. Tests use Node.js 22 or newer.
 
 - **Daily** offers Normal and Difficult on side-length 3 boards with 19 hexes. A challenge opens at midnight in the player's local time zone. The calendar date and difficulty determine the board, so players on the same calendar date get the same puzzle. The date picker and direct links accept today and earlier dates.
 - **Practice** generates Normal and Difficult boards with side lengths 3 to 6. The size-6 board opens at a larger scale on desktop. Use **Fit board** to see it all at once. The URL records the seed, size and difficulty. Progress is saved in the current browser.
 - All clues sit along their lines around the board. Select a hex to highlight its three clues, or select a clue to jump to its line. Use **Zoom in** for a closer view on smaller screens. Enter letters with the on-screen keys or physical keyboard and move with the arrow keys. **Undo** (Ctrl+Z or Cmd+Z) reverses the last letter change. **Hint** shows a forced letter and the clue deductions that yielded it.
 - The selected hex highlights any clue part with a fixed position. For a variable-length clue, open **Pencil marks** and select a clue part to associate it with the selected hex. The shading previews what follows from your marks. Select the same pair again to erase the mark, or clear all marks on that line.
+- Time starts when you first open a puzzle and stops at the first correct solve. Your timer is saved with the board and includes time spent away. **High scores** shows the best times for that exact daily or practice puzzle. Posting is optional, with a guest entry available. The Worker verifies the finished grid and uses the browser-reported time.
+- **Share** opens a link you can copy for the current puzzle. After a timed solve, you can include your time in the link. The recipient opens their own copy of the puzzle.
 
 ## Generator and solver
 
@@ -38,6 +40,6 @@ Run `npm test` to check symbolic matching, deduction, seeded generation and dail
 
 ## Deploy
 
-Run `npm run deploy` from the project directory with an active Wrangler login or a `CLOUDFLARE_API_TOKEN` set in the environment. The asset allowlist in `.assetsignore` limits publication to the game’s HTML, CSS and JavaScript.
+Run `npm run deploy` from the project directory with an active Wrangler login or a `CLOUDFLARE_API_TOKEN` set in the environment. Apply the scores schema with `npx wrangler@4 d1 migrations apply crossmatch-scores --remote` before deploying. The asset allowlist in `.assetsignore` limits publication to the game’s HTML, CSS and JavaScript.
 
-The GitHub Actions workflow runs the tests and deploys after each push to `main`. Create a Cloudflare API token with the **Edit Cloudflare Workers** template, scope it to the account in `wrangler.jsonc`, and save it as the `CLOUDFLARE_API_TOKEN` repository secret under **Settings → Secrets and variables → Actions**. [Cloudflare setup](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
+The GitHub Actions workflow runs the tests, provisions the `crossmatch-scores` D1 database on the first deploy, and applies migrations before deploying after each push to `main`. Save an API token with Workers Scripts and D1 edit permissions scoped to the configured account as the `CLOUDFLARE_API_TOKEN` repository secret under **Settings → Secrets and variables → Actions**. [Cloudflare setup](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
