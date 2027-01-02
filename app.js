@@ -3,10 +3,10 @@
 import { createGrid, createSolver, DIFFICULTIES, DIRECTIONS, SIZES } from './engine.js?v=5';
 import { dailyPuzzle, generatePuzzle, localDate } from './generator.js?v=8';
 import { describeClue, fixedClueParts } from './regex.js?v=8';
-import { formatTime, validElapsed } from './score-time.js';
-import { createScoreUI } from './score-ui.js';
+import { formatTime, formatSolveResult, validElapsed, validHintCount } from './score-time.js?v=11';
+import { createScoreUI } from './score-ui.js?v=11';
 import { createPuzzleClock } from './puzzle-clock.js';
-import { createLetterMenu } from './letter-menu.js';
+import { createLetterMenu } from './letter-menu.js?v=11';
 
 const byId = id => document.getElementById(id);
 const boardPanel = byId('board-panel');
@@ -54,6 +54,7 @@ let solver;
 let entries;
 let undoStack;
 let timing;
+let hintsUsed;
 let descriptions;
 let pencilMarks;
 let pencilLine;
@@ -116,7 +117,10 @@ function readLink() {
     openPuzzle();
     const elapsed = Number(query.get('time'));
     if ((query.has('date') || query.has('seed')) && validElapsed(elapsed)) {
-      sharedTime.textContent = 'Shared solve time · ' + formatTime(elapsed);
+      const hints = query.get('hints');
+      sharedTime.textContent = 'Shared solve time · ' + formatSolveResult(
+        elapsed, /^\d+$/.test(hints ?? '') ? Number(hints) : null,
+      );
       sharedTime.hidden = false;
     }
   } catch (error) {
@@ -154,6 +158,11 @@ function loadProgress() {
         && Number.isInteger(mark.position) && mark.position >= 0 && mark.position < cells.length,
     ) : [];
   });
+  const priorPlay = entries.some(Boolean) || undoStack.length > 0
+    || pencilMarks.some(marks => marks.length) || savedTiming?.activeMs > 0
+    || validElapsed(saved?.timing?.elapsedMs);
+  hintsUsed = savedTiming?.hintsUsed;
+  if (!validHintCount(hintsUsed)) hintsUsed = hintsUsed === null || priorPlay ? null : 0;
   timing = createPuzzleClock(savedTiming ?? saved?.timing);
   if (timing.state().finished) {
     if (!savedTiming) saveTiming();
@@ -175,7 +184,7 @@ function saveTiming() {
   if (!timing) return;
   try {
     const key = 'crossmatch:clock:' + puzzle.id;
-    const current = timing.snapshot();
+    const current = { ...timing.snapshot(), hintsUsed };
     const saved = JSON.parse(localStorage.getItem(key));
     if (saved?.finished || (!current.finished && saved?.activeMs > current.activeMs)) return;
     localStorage.setItem(key, JSON.stringify(current));
@@ -459,7 +468,7 @@ function render() {
     const button = buttons[cell];
     const { r, crossings: cellLines } = grid.cells[cell];
     const position = grid.lines[cellLines[0]].cells.indexOf(cell);
-    button.textContent = entries[cell];
+    button.dataset.entry = entries[cell];
     button.tabIndex = cell === (selected ?? 0) ? 0 : -1;
     button.classList.toggle('crossing', lane.some(line => line.includes(cell)));
     button.classList.toggle('lane', active.includes(cell));
@@ -503,6 +512,7 @@ function render() {
   scoreUI.setResult({
     solved,
     elapsedMs: solved && clock?.finished ? clock.activeMs : null,
+    hintsUsed,
     solution: solved ? entries.join('') : '',
   });
   byId('progress').textContent = solved ? 'Solved ✓' : filled + ' / ' + entries.length + ' filled';
@@ -658,6 +668,10 @@ function revealHint() {
       : 'No forced letter follows from the current entries.');
     render();
     return;
+  }
+  if (hintsUsed !== null && timing && !timing.state().finished) {
+    hintsUsed++;
+    saveTiming();
   }
   const reasons = hint.reasons.map(({ line, mask }) => {
     const { axis, index } = grid.lines[line];

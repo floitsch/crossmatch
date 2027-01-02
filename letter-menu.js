@@ -44,7 +44,7 @@ export function createLetterMenu(board, menu, { select, write }) {
       button.type = 'button';
       button.className = 'letter-menu-key';
       button.dataset.letter = letter;
-      button.textContent = letter || '⌫';
+      button.dataset.glyph = letter || '⌫';
       button.setAttribute('aria-label', letter || 'Erase letter');
       const heading = 2 * Math.PI * index / keys.length - Math.PI / 2;
       button.style.setProperty('--key-x', RADIUS * Math.cos(heading) + 'px');
@@ -73,6 +73,10 @@ export function createLetterMenu(board, menu, { select, write }) {
     openingPointer = held.pointerId;
     target = held.tile;
     anchor = { x: held.x, y: held.y };
+    const selection = window.getSelection();
+    if (selection?.anchorNode && (target.contains(selection.anchorNode) || menu.contains(selection.anchorNode))) {
+      selection.removeAllRanges();
+    }
     select(Number(target.dataset.cell));
     menu.hidden = false;
     positionMenu();
@@ -127,9 +131,12 @@ export function createLetterMenu(board, menu, { select, write }) {
     event.preventDefault();
     event.stopPropagation();
   }, true);
-  board.addEventListener('contextmenu', event => {
-    if (event.target.closest('.hex') && (press || !menu.hidden)) event.preventDefault();
-  });
+  function suppressNativeSelection(event) {
+    const element = event.target instanceof Element && event.target;
+    if (press || !menu.hidden || (element && element.closest('.hex, .letter-menu'))) event.preventDefault();
+  }
+  document.addEventListener('contextmenu', suppressNativeSelection, true);
+  document.addEventListener('selectstart', suppressNativeSelection, true);
   document.addEventListener('keydown', event => {
     if (menu.hidden || event.key !== 'Escape') return;
     event.preventDefault();

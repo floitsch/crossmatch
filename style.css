@@ -147,9 +147,12 @@ span.pencil-part { color: var(--muted); }
   clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   background: transparent;
   touch-action: manipulation;
+  font: 700 clamp(.85rem, 4.1vw, 1.45rem)/1 ui-monospace, monospace;
+}
+.hex, .letter-menu, .letter-menu button {
+  -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
-  font: 700 clamp(.85rem, 4.1vw, 1.45rem)/1 ui-monospace, monospace;
 }
 .hex:hover:not(:disabled) { background: transparent; --edge: #769781; --face: #dceadd; }
 .hex::before, .hex::after {
@@ -159,7 +162,14 @@ span.pencil-part { color: var(--muted); }
   clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 .hex::before { inset: 0; background: var(--edge); }
-.hex::after { inset: 1.5px; background: var(--face); }
+.hex::after {
+  content: attr(data-entry);
+  display: grid;
+  place-items: center;
+  inset: 1.5px;
+  background: var(--face);
+  pointer-events: none;
+}
 .hex.crossing { --face: #e0eadf; }
 .hex.lane { --edge: #92ae9b; --face: #cee3d3; }
 .hex.start::after { background: radial-gradient(circle at center 20%, var(--mark, var(--edge)) 2px, transparent 2.5px), var(--face); }
@@ -203,6 +213,8 @@ span.pencil-part { color: var(--muted); }
   font: 700 1rem/1 ui-monospace, monospace;
 }
 .letter-menu-close { width: 34px; height: 34px; color: var(--muted); }
+.letter-menu-key::before { content: attr(data-glyph); }
+.letter-menu-close::before { content: "×"; }
 
 .clue {
   --axis: #315d44;
@@ -275,7 +287,9 @@ dialog p + p { margin-top: .7rem; }
 .score-list { margin: .7rem 0; padding-left: 1.8rem; }
 .score-list li { padding: .4rem .1rem; border-bottom: 1px solid var(--stroke); }
 .score-list li span { overflow-wrap: anywhere; }
-.score-list time { float: right; margin-left: .5rem; font-variant-numeric: tabular-nums; font-weight: 650; }
+.score-stats { float: right; display: inline-flex; gap: .45rem; align-items: baseline; margin-left: .5rem; }
+.score-list time { font-variant-numeric: tabular-nums; font-weight: 650; }
+.score-hints { color: var(--muted); font-size: .85rem; }
 #score-status { margin-block: .6rem; }
 #score-form { display: grid; gap: .5rem; padding: .75rem; background: #edf2e8; border-radius: 8px; }
 #score-form button { justify-self: start; }

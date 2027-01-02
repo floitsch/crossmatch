@@ -1,6 +1,6 @@
 // Copyright (C) 2026 Florian Loitsch.
 
-import { clueFingerprint, formatTime } from './score-time.js';
+import { clueFingerprint, formatHintCount, formatSolveResult, formatTime, validHintCount } from './score-time.js?v=11';
 
 export function createScoreUI() {
   const byId = id => document.getElementById(id);
@@ -74,9 +74,15 @@ export function createScoreUI() {
       const row = document.createElement('li');
       const name = document.createElement('span');
       name.textContent = score.name;
+      const stats = document.createElement('span');
+      stats.className = 'score-stats';
       const time = document.createElement('time');
       time.textContent = formatTime(score.elapsedMs);
-      row.append(name, time);
+      const hints = document.createElement('span');
+      hints.className = 'score-hints';
+      hints.textContent = validHintCount(score.hintsUsed) ? formatHintCount(score.hintsUsed) : 'Hints unknown';
+      stats.append(time, hints);
+      row.append(name, stats);
       return row;
     }));
     scoreList.hidden = scores.length === 0;
@@ -88,7 +94,9 @@ export function createScoreUI() {
     byId('score-prompt').hidden = canSubmit;
     byId('score-prompt').textContent = result?.solved
       ? 'This solve has no recorded time.' : 'Solve the puzzle to post your time.';
-    if (canSubmit) byId('score-your-time').textContent = 'Your time · ' + formatTime(result.elapsedMs);
+    if (canSubmit) {
+      byId('score-your-time').textContent = 'Your time · ' + formatSolveResult(result.elapsedMs, result.hintsUsed);
+    }
   }
 
   byId('show-scores').addEventListener('click', async () => {
@@ -120,7 +128,8 @@ export function createScoreUI() {
     try {
       const { score, scores } = await fetchScores(current, {
         playerId: identifyPlayer(), name: scoreName.value,
-        solution: result.solution, elapsedMs: result.elapsedMs, clues: current.clues,
+        solution: result.solution, elapsedMs: result.elapsedMs,
+        hintsUsed: result.hintsUsed, clues: current.clues,
       });
       nickname = scoreName.value.trim();
       try {
@@ -130,7 +139,8 @@ export function createScoreUI() {
       }
       if (puzzle === current) {
         displayScores(scores);
-        scoreStatus.textContent = 'Your best time is ' + formatTime(score.elapsedMs) + ' · Rank ' + score.rank + '.';
+        scoreStatus.textContent = 'Your best time is ' + formatSolveResult(score.elapsedMs, score.hintsUsed)
+          + ' · Rank ' + score.rank + '.';
       }
     } catch (error) {
       if (puzzle === current) scoreStatus.textContent = error.message;
@@ -141,7 +151,10 @@ export function createScoreUI() {
 
   function updateShareURL() {
     const url = new URL(puzzle.url);
-    if (shareTime.checked && result?.elapsedMs != null) url.searchParams.set('time', result.elapsedMs);
+    if (shareTime.checked && result?.elapsedMs != null) {
+      url.searchParams.set('time', result.elapsedMs);
+      if (validHintCount(result.hintsUsed)) url.searchParams.set('hints', result.hintsUsed);
+    }
     shareField.value = url.href;
     shareStatus.textContent = '';
   }
@@ -149,6 +162,8 @@ export function createScoreUI() {
   byId('show-share').addEventListener('click', () => {
     shareTimeOption.hidden = result?.elapsedMs == null;
     shareTime.checked = !shareTimeOption.hidden;
+    byId('share-result-label').textContent = validHintCount(result?.hintsUsed)
+      ? 'Include my solve time and hints' : 'Include my solve time';
     updateShareURL();
     shareDialog.showModal();
   });

@@ -1,22 +1,23 @@
 // Copyright (C) 2027 Florian Loitsch.
 
 const CACHE_PREFIX = 'crossmatch-shell-';
-const CACHE_NAME = CACHE_PREFIX + 'v10';
+const CACHE_NAME = CACHE_PREFIX + 'v11';
 const HOME = new URL('./', self.location.href);
 const INDEX = new URL('./index.html', HOME);
 const SHELL_URLS = new Set([
   './',
-  './style.css?v=10',
-  './app.js?v=10',
+  './style.css?v=11',
+  './app.js?v=11',
   './install.js?v=10',
   './engine.js?v=5',
   './generator.js?v=8',
   './regex.js',
   './regex.js?v=8',
   './score-time.js',
-  './score-ui.js',
+  './score-time.js?v=11',
+  './score-ui.js?v=11',
   './puzzle-clock.js',
-  './letter-menu.js',
+  './letter-menu.js?v=11',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

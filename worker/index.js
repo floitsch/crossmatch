@@ -3,7 +3,7 @@
 import { createGrid, DIFFICULTIES, SIZES } from '../engine.js?v=5';
 import { DAILY_SIZE, PUZZLE_ALPHABETS, PUZZLE_VERSION, validateDailyDate } from '../generator.js';
 import { compileClue, projectClue } from '../regex.js';
-import { clueFingerprint, validElapsed } from '../score-time.js';
+import { clueFingerprint, validElapsed, validHintCount } from '../score-time.js';
 
 const SCORE_LIMIT = 25;
 const BODY_LIMIT = 4096;
@@ -78,28 +78,31 @@ function matchesGrid({ size, alphabet }, clues, solution) {
 
 async function leaderboard(db, puzzleId) {
   const { results } = await db.prepare(
-    'SELECT name, elapsed_ms AS elapsedMs FROM scores WHERE puzzle_id = ? '
+    'SELECT name, elapsed_ms AS elapsedMs, hints_used AS hintsUsed FROM scores WHERE puzzle_id = ? '
       + 'ORDER BY elapsed_ms, submitted_at, player_id LIMIT ?',
   ).bind(puzzleId, SCORE_LIMIT).all();
   return results;
 }
 
-async function saveScore(db, puzzleId, playerId, name, elapsedMs) {
+async function saveScore(db, puzzleId, playerId, name, elapsedMs, hintsUsed) {
   const score = await db.prepare(
-    'INSERT INTO scores (puzzle_id, player_id, name, elapsed_ms, submitted_at) VALUES (?, ?, ?, ?, ?) '
+    'INSERT INTO scores (puzzle_id, player_id, name, elapsed_ms, hints_used, submitted_at) VALUES (?, ?, ?, ?, ?, ?) '
       + 'ON CONFLICT(puzzle_id, player_id) DO UPDATE SET '
-      + 'name = excluded.name, elapsed_ms = excluded.elapsed_ms, submitted_at = '
+      + 'name = excluded.name, elapsed_ms = excluded.elapsed_ms, hints_used = '
+      + 'CASE WHEN excluded.elapsed_ms = scores.elapsed_ms THEN COALESCE(excluded.hints_used, scores.hints_used) '
+      + 'ELSE excluded.hints_used END, submitted_at = '
       + 'CASE WHEN excluded.elapsed_ms < scores.elapsed_ms THEN excluded.submitted_at ELSE scores.submitted_at END '
-      + 'WHERE excluded.elapsed_ms <= scores.elapsed_ms RETURNING name, elapsed_ms AS elapsedMs, submitted_at',
-  ).bind(puzzleId, playerId, name, elapsedMs, Date.now()).first();
+      + 'WHERE excluded.elapsed_ms <= scores.elapsed_ms RETURNING name, elapsed_ms AS elapsedMs, hints_used AS hintsUsed, submitted_at',
+  ).bind(puzzleId, playerId, name, elapsedMs, hintsUsed, Date.now()).first();
   const best = score ?? await db.prepare(
-    'SELECT name, elapsed_ms AS elapsedMs, submitted_at FROM scores WHERE puzzle_id = ? AND player_id = ?',
+    'SELECT name, elapsed_ms AS elapsedMs, hints_used AS hintsUsed, submitted_at '
+      + 'FROM scores WHERE puzzle_id = ? AND player_id = ?',
   ).bind(puzzleId, playerId).first();
   const rank = await db.prepare(
     'SELECT COUNT(*) + 1 AS rank FROM scores WHERE puzzle_id = ? '
       + 'AND (elapsed_ms, submitted_at, player_id) < (?, ?, ?)',
   ).bind(puzzleId, best.elapsedMs, best.submitted_at, playerId).first();
-  return { name: best.name, elapsedMs: best.elapsedMs, rank: rank.rank };
+  return { name: best.name, elapsedMs: best.elapsedMs, hintsUsed: best.hintsUsed, rank: rank.rank };
 }
 
 async function handleScores(request, db, url) {
@@ -128,11 +131,12 @@ async function handleScores(request, db, url) {
   } catch {
     return json({ error: 'Invalid score submission' }, 400);
   }
-  const { playerId, elapsedMs, solution, clues } = body ?? {};
+  const { playerId, elapsedMs, hintsUsed = null, solution, clues } = body ?? {};
   const name = cleanName(body?.name);
   const length = 3 * spec.size * (spec.size - 1) + 1;
   if (typeof playerId !== 'string' || !/^[a-f0-9]{32}$/.test(playerId) || name === null
-      || !validElapsed(elapsedMs) || typeof solution !== 'string' || solution.length !== length
+      || !validElapsed(elapsedMs) || (hintsUsed !== null && !validHintCount(hintsUsed))
+      || typeof solution !== 'string' || solution.length !== length
       || !/^[A-G]+$/.test(solution) || !Array.isArray(clues) || clues.length !== 3 * (2 * spec.size - 1)
       || clues.some(clue => typeof clue !== 'string' || clue.length > 100)) {
     return json({ error: 'Invalid score submission' }, 400);
@@ -147,7 +151,7 @@ async function handleScores(request, db, url) {
     if (error instanceof SyntaxError || error instanceof RangeError) return json({ error: 'Invalid clues' }, 400);
     throw error;
   }
-  const score = await saveScore(db, puzzleKey, playerId, name, elapsedMs);
+  const score = await saveScore(db, puzzleKey, playerId, name, elapsedMs, hintsUsed);
   return json({ score, scores: await leaderboard(db, puzzleKey) });
 }
 
