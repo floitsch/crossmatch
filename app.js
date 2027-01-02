@@ -783,6 +783,7 @@ byId('help').addEventListener('click', () => {
   pauseTiming();
   byId('help-dialog').showModal();
 });
+byId('install-app').addEventListener('click', pauseTiming);
 zoomButton.addEventListener('click', () => {
   zoomPreference = boardView === 'fit';
   fitBoard();

@@ -9,3 +9,10 @@
 !/score-ui.js
 !/puzzle-clock.js
 !/letter-menu.js
+!/manifest.webmanifest
+!/install.js
+!/sw.js
+!/icons/
+!/icons/icon-192.png
+!/icons/icon-512.png
+!/icons/apple-touch-icon.png

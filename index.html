@@ -6,14 +6,21 @@
   <meta name="theme-color" content="#f5f3ed">
   <meta name="description" content="A daily regular expression crossword you can solve one letter at a time.">
   <title>Crossmatch · Regular expression crosswords</title>
-  <link rel="stylesheet" href="style.css?v=9">
-  <script type="module" src="app.js?v=9"></script>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
+  <link rel="stylesheet" href="style.css?v=10">
+  <script type="module" src="app.js?v=10"></script>
+  <script type="module" src="install.js?v=10"></script>
 </head>
 <body>
   <header class="masthead">
     <div class="shell masthead-inner">
       <a class="brand" href="./"><span class="brand-icon" aria-hidden="true">.*</span> Crossmatch</a>
-      <button id="help" class="quiet" type="button">How to play <span aria-hidden="true">↗</span></button>
+      <div class="masthead-actions">
+        <button id="install-app" class="quiet" type="button" aria-haspopup="dialog" hidden>Install</button>
+        <button id="help" class="quiet" type="button">How to play <span aria-hidden="true">↗</span></button>
+      </div>
     </div>
   </header>
   <main class="shell">
@@ -100,6 +107,15 @@
     <button class="letter-menu-close" type="button" aria-label="Close letter picker">×</button>
   </div>
 
+  <dialog id="install-dialog" aria-labelledby="install-title">
+    <form method="dialog" class="dialog-header">
+      <h2 id="install-title">Install Crossmatch</h2>
+      <button class="quiet">Close</button>
+    </form>
+    <p id="install-instructions"></p>
+    <p class="dialog-note">You can play offline after an online visit. Posting times requires a connection.</p>
+  </dialog>
+
   <dialog id="scores-dialog" aria-labelledby="scores-title">
     <form method="dialog" class="dialog-header">
       <h2 id="scores-title">High scores</h2>
@@ -136,7 +152,7 @@
       <button class="quiet" aria-label="Close help">Close</button>
     </form>
     <p>Each hex sits on three lines. Follow the clue text across →, down-right ↘, or up-right ↗. The whole line must match its clue.</p>
-    <p>Select a hex to highlight its three clues. Type a letter or use the on-screen keys. On a phone, hold a hex to open a letter picker beside it. Use the arrow keys to move and Undo to revert a letter change.</p>
+    <p>Select a hex to highlight its three clues. Type a letter or use the on-screen keys. On a phone, hold or double-tap a hex to open a letter picker beside it. Use the arrow keys to move and Undo to revert a letter change.</p>
     <p>The timer starts when you interact with the puzzle. It pauses when you leave the page or after three minutes without a puzzle action.</p>
     <p>A highlighted clue part has a fixed position at the selected hex. For a variable-length clue, choose its line and open <strong>Pencil marks</strong> to try a placement. Shaded hexes show where the surrounding parts would go under your marks.</p>
     <dl class="syntax">

@@ -55,7 +55,13 @@ export function createScoreUI() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     } : undefined;
-    const response = await fetch(await scoresURL(current), options);
+    const url = await scoresURL(current);
+    let response;
+    try {
+      response = await fetch(url, options);
+    } catch {
+      throw new Error('Connect to the internet to view or post scores.');
+    }
     if (!response.ok) {
       const problem = await response.json().catch(() => null);
       throw new Error(problem?.error || 'Online scores are unavailable.');

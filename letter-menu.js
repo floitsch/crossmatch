@@ -1,12 +1,16 @@
 // Copyright (C) 2027 Florian Loitsch.
 
 const HOLD_MS = 420;
+const DOUBLE_TAP_MS = 350;
 const MOVE_TOLERANCE = 12;
 const RADIUS = 59;
 
 export function createLetterMenu(board, menu, { select, write }) {
   let press;
+  let lastTap;
   let target;
+  let anchor;
+  let openingPointer;
 
   function cancelPress() {
     if (!press) return;
@@ -16,9 +20,12 @@ export function createLetterMenu(board, menu, { select, write }) {
 
   function close(restoreFocus = false) {
     cancelPress();
+    lastTap = undefined;
     menu.hidden = true;
     if (restoreFocus) target?.focus({ preventScroll: true });
     target = undefined;
+    anchor = undefined;
+    openingPointer = undefined;
   }
 
   function choose(letter) {
@@ -47,10 +54,8 @@ export function createLetterMenu(board, menu, { select, write }) {
     }));
   }
 
-  function open(held) {
-    target = held.tile;
-    select(Number(target.dataset.cell));
-    menu.hidden = false;
+  function positionMenu() {
+    if (!anchor) return;
     const viewport = window.visualViewport;
     const half = menu.offsetWidth / 2 + 4;
     const left = viewport?.offsetLeft ?? 0;
@@ -58,8 +63,19 @@ export function createLetterMenu(board, menu, { select, write }) {
     const right = left + (viewport?.width ?? window.innerWidth);
     const bottom = top + (viewport?.height ?? window.innerHeight);
     const fit = (position, min, max) => Math.min(max - half, Math.max(min + half, position));
-    menu.style.left = fit(held.x, left, right) + 'px';
-    menu.style.top = fit(held.y, top, bottom) + 'px';
+    menu.style.left = fit(anchor.x, left, right) + 'px';
+    menu.style.top = fit(anchor.y, top, bottom) + 'px';
+  }
+
+  function open(held) {
+    held.opened = true;
+    lastTap = undefined;
+    openingPointer = held.pointerId;
+    target = held.tile;
+    anchor = { x: held.x, y: held.y };
+    select(Number(target.dataset.cell));
+    menu.hidden = false;
+    positionMenu();
     menu.querySelector('.letter-menu-close').focus({ preventScroll: true });
   }
 
@@ -78,21 +94,38 @@ export function createLetterMenu(board, menu, { select, write }) {
   });
   document.addEventListener('pointermove', event => {
     if (press?.pointerId !== event.pointerId || !menu.hidden) return;
-    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > MOVE_TOLERANCE) cancelPress();
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > MOVE_TOLERANCE) {
+      cancelPress();
+      lastTap = undefined;
+    }
   });
   document.addEventListener('pointerup', event => {
     if (press?.pointerId !== event.pointerId) return;
-    const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y) > MOVE_TOLERANCE;
+    const held = press;
     cancelPress();
-    if (menu.hidden || !moved) return;
-    const key = document.elementFromPoint(event.clientX, event.clientY)?.closest('.letter-menu-key');
-    if (key) choose(key.dataset.letter);
+    if (held.opened) return;
+    if (lastTap?.tile === held.tile && event.timeStamp - lastTap.at <= DOUBLE_TAP_MS) {
+      open(held);
+    } else {
+      lastTap = { tile: held.tile, at: event.timeStamp };
+    }
   });
   document.addEventListener('pointercancel', event => {
-    if (press?.pointerId === event.pointerId) close();
+    if (press?.pointerId !== event.pointerId) return;
+    cancelPress();
+    lastTap = undefined;
   });
   document.addEventListener('pointerdown', event => {
+    openingPointer = undefined;
     if (!menu.hidden && !menu.contains(event.target)) close();
+  }, true);
+  document.addEventListener('click', event => {
+    // The opening gesture's compatibility click can hit a button that
+    // appeared underneath the finger when the menu opened.
+    if (openingPointer === undefined || (event.pointerId !== openingPointer && event.detail === 0)) return;
+    if (!menu.contains(event.target) && event.target.closest('.hex') !== target) return;
+    event.preventDefault();
+    event.stopPropagation();
   }, true);
   board.addEventListener('contextmenu', event => {
     if (event.target.closest('.hex') && (press || !menu.hidden)) event.preventDefault();
@@ -102,8 +135,9 @@ export function createLetterMenu(board, menu, { select, write }) {
     event.preventDefault();
     close(true);
   });
-  document.addEventListener('scroll', () => close(), { capture: true, passive: true });
-  window.addEventListener('resize', () => close());
+  document.addEventListener('scroll', cancelPress, { capture: true, passive: true });
+  window.addEventListener('resize', positionMenu);
+  window.visualViewport?.addEventListener('resize', positionMenu);
 
   return { setAlphabet };
 }
