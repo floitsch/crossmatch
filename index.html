@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f5f3ed">
   <meta name="description" content="A daily regular expression crossword you can solve one letter at a time.">
   <title>Crossmatch · Regular expression crosswords</title>
-  <link rel="stylesheet" href="style.css?v=8">
-  <script type="module" src="app.js?v=8"></script>
+  <link rel="stylesheet" href="style.css?v=9">
+  <script type="module" src="app.js?v=9"></script>
 </head>
 <body>
   <header class="masthead">
@@ -56,7 +56,10 @@
       <div class="board-header">
         <span id="board-size"></span>
         <div class="board-view-controls">
-          <span id="timer" title="Time since opening this puzzle" hidden></span>
+          <span id="timer-controls" class="timer-controls" hidden>
+            <span id="timer" title="Active solving time" hidden></span>
+            <button type="button" class="quiet" id="start-timer" hidden>Start timer</button>
+          </span>
           <span id="progress"></span>
           <button type="button" class="quiet" id="show-scores">High scores</button>
           <button type="button" class="quiet" id="show-share">Share</button>
@@ -91,6 +94,11 @@
       </div>
     </section>
   </main>
+
+  <div id="letter-menu" class="letter-menu" role="group" aria-label="Enter a letter" hidden>
+    <div class="letter-menu-keys"></div>
+    <button class="letter-menu-close" type="button" aria-label="Close letter picker">×</button>
+  </div>
 
   <dialog id="scores-dialog" aria-labelledby="scores-title">
     <form method="dialog" class="dialog-header">
@@ -128,7 +136,8 @@
       <button class="quiet" aria-label="Close help">Close</button>
     </form>
     <p>Each hex sits on three lines. Follow the clue text across →, down-right ↘, or up-right ↗. The whole line must match its clue.</p>
-    <p>Select a hex to highlight its three clues. Type a letter or use the on-screen keys. The selection stays on that hex. Use the arrow keys to move and Undo to revert a letter change.</p>
+    <p>Select a hex to highlight its three clues. Type a letter or use the on-screen keys. On a phone, hold a hex to open a letter picker beside it. Use the arrow keys to move and Undo to revert a letter change.</p>
+    <p>The timer starts when you interact with the puzzle. It pauses when you leave the page or after three minutes without a puzzle action.</p>
     <p>A highlighted clue part has a fixed position at the selected hex. For a variable-length clue, choose its line and open <strong>Pencil marks</strong> to try a placement. Shaded hexes show where the surrounding parts would go under your marks.</p>
     <dl class="syntax">
       <dt><code>A</code></dt><dd>The letter A.</dd>

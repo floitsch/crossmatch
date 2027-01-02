@@ -5,6 +5,8 @@ import { dailyPuzzle, generatePuzzle, localDate } from './generator.js?v=8';
 import { describeClue, fixedClueParts } from './regex.js?v=8';
 import { formatTime, validElapsed } from './score-time.js';
 import { createScoreUI } from './score-ui.js';
+import { createPuzzleClock } from './puzzle-clock.js';
+import { createLetterMenu } from './letter-menu.js';
 
 const byId = id => document.getElementById(id);
 const boardPanel = byId('board-panel');
@@ -26,8 +28,20 @@ const clearPencil = byId('clear-pencil');
 const modes = [...document.querySelectorAll('[data-mode]')];
 const levels = [...document.querySelectorAll('[data-difficulty]')];
 const scoreUI = createScoreUI();
+const timerControls = byId('timer-controls');
 const timer = byId('timer');
+const startTimer = byId('start-timer');
 const sharedTime = byId('shared-time');
+const letterMenu = createLetterMenu(board, byId('letter-menu'), {
+  select(cell) {
+    engageTiming();
+    selectCell(cell);
+  },
+  write(cell, letter) {
+    selected = cell;
+    writeLetter(letter, true);
+  },
+});
 
 let mode = 'daily';
 let difficulty = 'normal';
@@ -118,8 +132,10 @@ function readLink() {
 
 function loadProgress() {
   let saved;
+  let savedTiming;
   try {
     saved = JSON.parse(localStorage.getItem('crossmatch:' + puzzle.id));
+    savedTiming = JSON.parse(localStorage.getItem('crossmatch:clock:' + puzzle.id));
   } catch {
     // The puzzle remains playable if browser storage is unavailable.
   }
@@ -138,30 +154,59 @@ function loadProgress() {
         && Number.isInteger(mark.position) && mark.position >= 0 && mark.position < cells.length,
     ) : [];
   });
-  const savedTiming = saved?.timing;
-  if (Number.isSafeInteger(savedTiming?.startedAt) && savedTiming.startedAt > 0) {
-    timing = {
-      startedAt: savedTiming.startedAt,
-      elapsedMs: validElapsed(savedTiming.elapsedMs) ? savedTiming.elapsedMs : null,
-    };
-  } else {
-    timing = entries.some(Boolean) || undoStack.length ? null : { startedAt: Date.now(), elapsedMs: null };
+  timing = createPuzzleClock(savedTiming ?? saved?.timing);
+  if (timing.state().finished) {
+    if (!savedTiming) saveTiming();
+  } else if (solver.check(entries).every(state => state === 'match')) {
+    timing = null;
   }
 }
 
 function saveProgress() {
   try {
-    localStorage.setItem('crossmatch:' + puzzle.id, JSON.stringify({ entries, undoStack, pencilMarks, timing }));
+    localStorage.setItem('crossmatch:' + puzzle.id, JSON.stringify({ entries, undoStack, pencilMarks }));
   } catch {
     // Browser storage is optional.
+  }
+  saveTiming();
+}
+
+function saveTiming() {
+  if (!timing) return;
+  try {
+    const key = 'crossmatch:clock:' + puzzle.id;
+    const current = timing.snapshot();
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (saved?.finished || (!current.finished && saved?.activeMs > current.activeMs)) return;
+    localStorage.setItem(key, JSON.stringify(current));
+  } catch {
+    // The timer continues in this tab when storage is unavailable.
   }
 }
 
 function updateTimer() {
-  timer.hidden = !timing;
+  if (timing?.pauseIfIdle()) saveTiming();
+  const state = timing?.state();
+  timerControls.hidden = !state;
+  timer.hidden = !state || (!state.running && !state.finished);
+  startTimer.hidden = !state || state.running || state.finished;
+  if (!state) return;
+  const elapsed = formatTime(state.activeMs);
+  timer.textContent = elapsed;
+  startTimer.textContent = state.activeMs ? 'Resume · ' + elapsed : 'Start timer';
+  return state;
+}
+
+function engageTiming() {
+  if (!timing || document.hidden) return;
+  if (timing.engage()) saveTiming();
+  updateTimer();
+}
+
+function pauseTiming() {
   if (!timing) return;
-  const elapsed = timing.elapsedMs ?? Math.max(0, Date.now() - timing.startedAt);
-  timer.textContent = formatTime(elapsed);
+  if (timing.pause()) saveTiming();
+  updateTimer();
 }
 
 function syncDateLimit() {
@@ -187,6 +232,7 @@ function makeBoard() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'hex';
+    button.dataset.cell = cell;
     button.addEventListener('click', () => selectCell(cell, true));
     button.addEventListener('focus', () => {
       if (cell !== selected) selectCell(cell);
@@ -452,14 +498,11 @@ function render() {
   });
   const filled = entries.filter(Boolean).length;
   const solved = results.every(state => state === 'match');
-  if (solved && timing && timing.elapsedMs === null) {
-    timing.elapsedMs = Math.max(1, Date.now() - timing.startedAt);
-    saveProgress();
-  }
-  updateTimer();
+  if (solved && timing?.finish()) saveTiming();
+  const clock = updateTimer();
   scoreUI.setResult({
     solved,
-    elapsedMs: solved ? timing?.elapsedMs : null,
+    elapsedMs: solved && clock?.finished ? clock.activeMs : null,
     solution: solved ? entries.join('') : '',
   });
   byId('progress').textContent = solved ? 'Solved ✓' : filled + ' / ' + entries.length + ' filled';
@@ -486,7 +529,6 @@ function loadBoard() {
   );
   pencilLine = undefined;
   loadProgress();
-  saveProgress();
   selected = Math.max(0, entries.indexOf(''));
   activeAxis = 0;
   previewLine = undefined;
@@ -511,6 +553,7 @@ function loadBoard() {
   levels.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.difficulty === difficulty)));
 
   makeBoard();
+  letterMenu.setAlphabet(puzzle.alphabet);
   const keys = [...puzzle.alphabet, ''];
   keyboard.replaceChildren(...keys.map(letter => {
     const button = document.createElement('button');
@@ -524,6 +567,7 @@ function loadBoard() {
 }
 
 function switchPuzzle() {
+  pauseTiming();
   if (mode === 'daily' && date > localDate()) {
     date = localDate();
     showNotice('That daily challenge has not opened yet. Opened today’s daily crossword.');
@@ -535,6 +579,7 @@ function switchPuzzle() {
 
 function writeLetter(letter, focus = false) {
   if (selected === null || entries[selected] === letter) return;
+  engageTiming();
   undoStack.push({ cell: selected, before: entries[selected] });
   entries[selected] = letter;
   clearFeedback();
@@ -548,6 +593,7 @@ function writeLetter(letter, focus = false) {
 function undoMove() {
   const move = undoStack.pop();
   if (!move) return;
+  engageTiming();
   entries[move.cell] = move.before;
   clearFeedback();
   saveProgress();
@@ -581,7 +627,10 @@ function handleBoardKey(event) {
     return;
   }
   event.preventDefault();
-  if (next !== -1) selectCell(next, true);
+  if (next !== -1) {
+    engageTiming();
+    selectCell(next, true);
+  }
 }
 
 function analyzeEntries() {
@@ -626,6 +675,18 @@ function revealHint() {
 }
 
 board.addEventListener('keydown', handleBoardKey);
+boardPanel.addEventListener('click', event => {
+  if (event.target.closest('#show-scores, #show-share')) {
+    pauseTiming();
+  } else if (event.target.closest('.hex, .clue, #check, #hint, #pencil-toggle, .pencil-part, #clear-pencil, #board-zoom')) {
+    engageTiming();
+  }
+}, true);
+startTimer.addEventListener('click', () => {
+  const focused = document.activeElement === startTimer;
+  engageTiming();
+  if (focused && selected !== null) buttons[selected].focus({ preventScroll: true });
+});
 undoButton.addEventListener('click', undoMove);
 pencilToggle.addEventListener('click', () => {
   setPencilToolsOpen(pencilTools.hidden);
@@ -646,8 +707,16 @@ document.addEventListener('keydown', event => {
 });
 dateField.addEventListener('focus', syncDateLimit);
 window.addEventListener('focus', syncDateLimit);
+window.addEventListener('blur', pauseTiming);
+window.addEventListener('pagehide', pauseTiming);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseTiming();
+});
 window.setInterval(syncDateLimit, 30_000);
 window.setInterval(updateTimer, 1_000);
+window.setInterval(() => {
+  if (timing?.state().running) saveTiming();
+}, 15_000);
 dateField.addEventListener('change', () => {
   syncDateLimit();
   try {
@@ -655,6 +724,7 @@ dateField.addEventListener('change', () => {
       throw new RangeError('Choose an existing date through today');
     }
     const next = dailyPuzzle(difficulty, dateField.value);
+    pauseTiming();
     showNotice();
     date = dateField.value;
     puzzle = next;
@@ -709,7 +779,10 @@ byId('check').addEventListener('click', () => {
     : 'Your entries are consistent with the clues so far.');
   render();
 });
-byId('help').addEventListener('click', () => byId('help-dialog').showModal());
+byId('help').addEventListener('click', () => {
+  pauseTiming();
+  byId('help-dialog').showModal();
+});
 zoomButton.addEventListener('click', () => {
   zoomPreference = boardView === 'fit';
   fitBoard();

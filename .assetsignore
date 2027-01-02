@@ -7,3 +7,5 @@
 !/regex.js
 !/score-time.js
 !/score-ui.js
+!/puzzle-clock.js
+!/letter-menu.js
